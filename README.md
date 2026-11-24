@@ -136,6 +136,17 @@ Connect the board via USB-C and compile:
 esphome run esphome/esp32_s3_rlcd_42_satellite.yaml
 ```
 
+### 3. Tailoring to Your Home Assistant using AI (AI-First Customization)
+The provided YAML file is complete, fully tested on physical hardware, and ready to flash, but it is tailored to the author's home setup (entity names, room media players, zones, and secrets mapping).
+
+If you want to understand it and adapt it to your own Home Assistant instance, you do not need to manually parse hundreds of lines of code. Simply copy the prompt below and paste it along with `esphome/esp32_s3_rlcd_42_satellite.yaml` into your AI assistant (ChatGPT, Claude, Cursor, or Antigravity):
+
+> **Prompt for your AI Agent / Chat:**
+> "I am providing a complete, working ESPHome configuration file tailored to the author's setup. Please help me adapt it to my own Home Assistant environment:
+> 1. Briefly explain the key blocks and highlight what needs to be adjusted for my home (Wi-Fi credentials, secrets.yaml mapping, wake-word sensitivity, LED controls).
+> 2. If you have MCP access to my Home Assistant, inspect my entities and automatically align media player names, notify services, and area names to match my setup.
+> 3. Provide a ready-to-flash, customized YAML file tailored for my device."
+
 ---
 
 ## 🇵🇱 Dokumentacja i opis projektu (PL)
@@ -153,6 +164,17 @@ esphome run esphome/esp32_s3_rlcd_42_satellite.yaml
 * **Ponad 22 godziny pracy na akumulatorze 18650:** zmierzony średni pobór prądu pod obciążeniem to zaledwie ~75-90 mA (~0,35 W). Kalibracja 14-punktowa w ESPHome wiernie odzwierciedla stan rozładowania ogniwa Li-ion aż do progu 2,90 V.
 * **Rozwiązany problem magistrali I2S:** wyeliminowano kolizję pomiędzy kodekiem audio ES8311 a mikrofonem ES7210 poprzez sekwencyjne odczekanie na zakończenie dzwonka wybudzenia przed aktywacją toru nagrywania.
 * **Przyspieszenie SPI do 4 MHz:** transfer bufora 15 KB zajmuje zaledwie ~50 ms zamiast 180 ms, całkowicie likwidując błędy przepełnienia bufora kołowego słowa wybudzającego (`ring buffer`).
+
+### 🤖 Dostosowanie do Twojego systemu z pomocą AI (AI-First Customization)
+Udostępniony plik YAML jest kompletny, w 100% przetestowany na działającym urządzeniu i gotowy do wgrania, ale jest dostosowany do mojego systemu domowego (konkretne nazwy encji, stref, odtwarzaczy i struktura `secrets.yaml`). 
+
+Jeśli chcesz go zrozumieć i szybko dostosować do Twojego systemu Home Assistant, nie musisz ręcznie analizować setek linii kodu. Skopiuj poniższy prompt i wklej go razem z plikiem `esphome/esp32_s3_rlcd_42_satellite.yaml` do swojego asystenta AI (ChatGPT, Claude, Cursor, Antigravity):
+
+> **Prompt dla Twojego Agenta / Czatu AI:**
+> "Wklejam działający, kompletny plik konfiguracyjny ESPHome. Jest on skonfigurowany pod system autora. Pomóż mi dostosować go do mojego systemu Home Assistant:
+> 1. Wyjaśnij mi krótko strukturę pliku i wskaż miejsca wymagające zmian pod mój dom (dostęp do Wi-Fi, odwołania do mojego secrets.yaml, czułość wake worda, diody LED).
+> 2. Jeśli masz dostęp do mojego Home Assistanta przez serwer MCP, przejrzyj moje encje i dopasuj nazwy głośników, powiadomień oraz pokoi bezpośrednio do mojej instalacji.
+> 3. Zwróć mi gotowy, czysty plik YAML przygotowany do wgrania na moje urządzenie."
 
 ---
 
