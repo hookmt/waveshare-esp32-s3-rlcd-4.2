@@ -1,5 +1,21 @@
 # Waveshare ESP32-S3-RLCD-4.2 - Voice Assistant Satellite
 
+## Steruj domem głosem i zobacz, kiedy dzieje się coś ważnego
+
+RLCD to satelita głosowy dla Home Assistanta. Zbiera Twoje polecenia, dzięki czemu możesz głosem sterować domem i multimediami, a odpowiedzi odtwarza wyraźnie przez głośnik.
+
+Wbudowane diody pokazują stan rozmowy z asystentem, a także mogą sygnalizować ważne zdarzenia w domu: wykryte zalanie, otwarte okno, niedomknięte drzwi lub sytuację wymagającą uwagi w kuchni. Ich działanie możesz dopasować do swoich czujników i automatyzacji.
+
+Ekran jest funkcjonalnym dodatkiem. Pokazuje wybrane informacje, które możesz zmienić samodzielnie albo z pomocą asystenta AI.
+
+## Control your home by voice and see when something needs attention
+
+RLCD is a voice assistant satellite for Home Assistant. It picks up your commands so you can control your home and media by voice, and plays clear spoken replies through its speaker.
+
+The built-in LEDs show the state of your conversation with the assistant. They can also signal important events at home, such as detected water leaks, an open window, a door left open, or a situation in the kitchen that needs attention. Their behavior can be adapted to your sensors and automations.
+
+The screen is a useful addition. It displays selected information that you can change yourself or with help from an AI assistant.
+
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.10.2-blue.svg)](https://esphome.io)
 [![Hardware](https://img.shields.io/badge/Board-Waveshare%20ESP32--S3--RLCD--4.2-orange.svg)](https://www.waveshare.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
