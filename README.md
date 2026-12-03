@@ -16,6 +16,8 @@ The built-in LEDs show the state of your conversation with the assistant. They c
 
 The screen is a useful addition. It displays selected information that you can change yourself or with help from an AI assistant.
 
+**Zobacz, jak działa RLCD / See RLCD in action:** [film demonstracyjny / demonstration video (MP4, 85 MB)](https://github.com/hookmt/waveshare-esp32-s3-rlcd-4.2/releases/download/v1.0.0/rlcd_voice_demo.mp4). Plik zostanie pobrany / The file will be downloaded.
+
 [![ESPHome](https://img.shields.io/badge/ESPHome-2026.10.2-blue.svg)](https://esphome.io)
 [![Hardware](https://img.shields.io/badge/Board-Waveshare%20ESP32--S3--RLCD--4.2-orange.svg)](https://www.waveshare.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -24,8 +26,6 @@ An optimized, production-grade **Voice Assistant Satellite** and desktop informa
 
 ![Waveshare ESP32-S3-RLCD-4.2 Assembled](hardware/10_assembled_hero_front.jpg)
 
-> [!NOTE]
-> **Video Demonstration:** A 4.5-minute real-world video demo showcasing wake-word detection, conversational context, and LLM dialogue handling is available in [GitHub Release v1.0.0](https://github.com/hookmt/waveshare-esp32-s3-rlcd-4.2/releases/tag/v1.0.0) or direct download: [rlcd_voice_demo.mp4](https://github.com/hookmt/waveshare-esp32-s3-rlcd-4.2/releases/download/v1.0.0/rlcd_voice_demo.mp4).
 
 
 ---
