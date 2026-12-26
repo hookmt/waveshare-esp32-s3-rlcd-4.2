@@ -1,5 +1,15 @@
 .esphome/
+.env
+.env.*
 *.tmp
 *.bak
+*_tmp*
+*.db
+*.sqlite
+*.sqlite3
+*.pyc
+__pycache__/
+.cache/
 secrets.yaml
 *.mp4
+NOTATKI/

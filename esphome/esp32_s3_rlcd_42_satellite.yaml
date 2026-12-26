@@ -1,25 +1,12 @@
-﻿# =============================================================
-# Waveshare ESP32-S3-RLCD-4.2  |  satelita VA + ekran RLCD
-# Zrodlo bazowe: https://devices.esphome.io/devices/waveshare-esp32-s3-rlcd-42/
-# Wersja 4 (2026-07-23): redesign ekranu - zegar "przekladany" w negatywie,
-#   dzien+data obok siebie, temp/wilg z ikonami, WiFi wg sily, status HAOS.
-# Wersja 8 Studio (2026-08-31): piksel 3 respektuje profil jasnosci dzien/noc.
-# Wersja 9 Studio (2026-09-06): zewnetrzny announcement z HA zwalnia wspolne I2S,
-#   a po zakonczeniu bezpiecznie przywraca lokalne wykrywanie wake word.
-# Faza 1: glosnik pokladowy. Faza 2: PCM5102A -> Speaker Enable ALWAYS_OFF.
-# TEST v1, 2026-09-19: po zatrzymaniu MWW odczekaj 200 ms przed przejeciem
-# TEST v2, 2026-09-20: sterowanie przyciskami, piksel 2 = minutnik/budzik,
-#   piksel 3 = stan infrastruktury.
-# Wersja 10 (2026-09-30):
-#   - Naprawa I2S: asynchroniczny bufor dzwonka wybudzenia - sekwencyjny
-#     delay 150ms + podwojny wait_until (speaker + media_player) + 80ms pauzy
-#     przed voice_assistant.start. Czyste I2S bez kolizji i obcinania chime.
-#   - Czcionki: dodano obslugi glifow pauz (em dash \u2014 oraz en dash \u2013)
-#     pod odpowiedzi LLM, usunieto duplikaty znakow.
-#   - Ekran RLCD: przyspieszenie magistrali SPI z 1MHz do 4MHz (4x szybszy transfer
-#     bufora 15KB) oraz update_interval: never (odswiezanie wylacznie zdarzeniowe
-#     co pelna minute oraz przy zdarzeniach HA/VA, likwidacja narzutu CPU).
-#   - Formatowanie LLM: sanityzacja nowej linii (\n, \r -> spacja) w lambdzie tekstu.
+# =============================================================
+# Waveshare ESP32-S3-RLCD-4.2 | Voice Assistant Satellite + RLCD Display
+# Base hardware reference: https://devices.esphome.io/devices/waveshare-esp32-s3-rlcd-42/
+# Version 11 (2026-12-22):
+#   - Event-driven RLCD refresh (refresh_status_icons debounce, no redundant renders)
+#   - Zero-copy const auto & lambdas + UTF-8 safe truncation for Polish/multi-byte text
+#   - Serialized wake_chime and restart_mww scripts preventing I2S/MWW race conditions
+#   - Single micro_wake_word model + diagnostic debug sensors (loop time, heap, PSRAM)
+#   - ESPHome 2026.12.x (ESP-IDF 6.1) compatible framework config
 # =============================================================
 
 # ==============================================================================
@@ -44,7 +31,6 @@ substitutions:
   timer_room_entity: "input_text.minutnik_pokoj"
   alarm_entity: "input_datetime.budzik"
   alarm_room_entity: "input_text.budzik_pokoj"
-
 esphome:
   name: "${name}"
   friendly_name: "${friendly_name}"
@@ -59,14 +45,15 @@ esp32:
   board: esp32-s3-devkitc-1
   framework:
     type: esp-idf
-    components:
-      - espressif/esp-nn==1.1.2
 
 psram:
   mode: octal
   speed: 80MHz
 
 logger:
+
+debug:
+  update_interval: 10s
 
 wifi:
   ssid: !secret wifi_ssid
@@ -76,6 +63,7 @@ wifi:
     - component.update: my_display
   on_disconnect:
     - lambda: id(wifi_ok) = false;
+    - component.update: my_display
 
 api:
   # Akcja dla automatyzacji HA. Zmienia tylko mnozniki profilu, nie nastawy
@@ -97,10 +85,8 @@ api:
             id(pixel_door_scale) = door_scale;
             id(pixel_reserve_scale) = reserve_scale;
   on_client_connected:
-    - lambda: id(ha_ok) = true;
     - component.update: my_display
   on_client_disconnected:
-    - lambda: id(ha_ok) = false;
     - component.update: my_display
 
 ota:
@@ -114,11 +100,17 @@ external_components:
 time:
   - platform: homeassistant
     id: ha_time
+    on_time_sync:
+      - component.update: my_display
     on_time:
       # snap minuty o pelnej minucie (jeden tani render, bez animacji)
       - seconds: 0
         then:
-          - component.update: my_display
+          - if:
+              condition:
+                lambda: return !id(show_reply);
+              then:
+                - component.update: my_display
 
 # Znaczniki stanu uzywane przez ekran
 globals:
@@ -127,10 +119,6 @@ globals:
     restore_value: false
     initial_value: '0'
   - id: wifi_ok
-    type: bool
-    restore_value: false
-    initial_value: 'false'
-  - id: ha_ok
     type: bool
     restore_value: false
     initial_value: 'false'
@@ -181,15 +169,15 @@ font:
   - file: "gfonts://Roboto"
     id: font_small
     size: 18
-    glyphs: " !\"%'()+=,-_.:;?<>*Â°/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄ„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽâ€”â€“"
+    glyphs: " !\"%'()+=,-_.:;?<>*°/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĄĆĘŁŃÓŚŹŻąćęłńóśźż—–"
   - file: "gfonts://Roboto"
     id: font_med
     size: 30
-    glyphs: " !\"%'()+=,-_.:;?<>*Â°/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄ„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽ"
+    glyphs: " !\"%'()+=,-_.:;?<>*°/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĄĆĘŁŃÓŚŹŻąćęłńóśźż"
   - file: "gfonts://Roboto@700"
     id: font_big
     size: 56
-    glyphs: " !\"%'()+=,-_.:;?<>*Â°/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÄ„Ä†ÄĹĹĂ“ĹšĹąĹ»Ä…Ä‡Ä™Ĺ‚Ĺ„ĂłĹ›ĹşĹĽ"
+    glyphs: " !\"%'()+=,-_.:;?<>*°/0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzĄĆĘŁŃÓŚŹŻąćęłńóśźż"
   # Duze cyfry zegara "przekladanego"
   - file: "gfonts://Roboto@700"
     id: font_clock
@@ -314,18 +302,14 @@ display:
       // ===== SRODEK: rozmowa ALBO zegar przekladany =====
       if (id(show_reply)) {
         if (!id(last_stt).empty()) {
-          std::string q = id(last_stt);
-          if (q.size() > 44) {
-            q = q.substr(0, 42);
-            while (!q.empty() && ((unsigned char)q[q.size()-1] & 0xC0) == 0x80) q.erase(q.size()-1);
-            q += "...";
-          }
-          it.printf(8, 50, id(font_small), "> %s", q.c_str());
+          const auto &q = id(last_stt);
+          const bool shorten = q.size() > 44;
+          size_t end = shorten ? 42 : q.size();
+          // Check first excluded byte, preserving complete multi-byte characters.
+          while (end && end < q.size() && (static_cast<unsigned char>(q[end]) & 0xC0) == 0x80) --end;
+          it.printf(8, 50, id(font_small), "> %.*s%s", int(end), q.c_str(), shorten ? "..." : "");
         }
-        std::string s = id(last_reply);
-        // Wersja 10: sanityzacja nowej linii i powrotu karetki na spacje dla modeli LLM
-        std::replace(s.begin(), s.end(), '\n', ' ');
-        std::replace(s.begin(), s.end(), '\r', ' ');
+        const auto &s = id(last_reply);
 
         const size_t MAXC = 44;
         const int    LH   = 26;
@@ -344,7 +328,7 @@ display:
               while (cut > 1 && ((unsigned char)s[pos + cut] & 0xC0) == 0x80) cut--;
             }
           }
-          it.printf(8, Y0 + line * LH, id(font_small), "%s", s.substr(pos, cut).c_str());
+          it.printf(8, Y0 + line * LH, id(font_small), "%.*s", int(cut), s.c_str() + pos);
           pos += cut;
           while (pos < s.size() && s[pos] == ' ') pos++;
           line++;
@@ -372,8 +356,8 @@ display:
           card(298, mm[1]);
 
           // ---- dzien tygodnia + data OBOK SIEBIE ----
-          static const char* dni[] = {"", "niedziela", "poniedziaĹ‚ek", "wtorek",
-                                      "Ĺ›roda", "czwartek", "piÄ…tek", "sobota"};
+          static const char* dni[] = {"", "niedziela", "poniedziałek", "wtorek",
+                                      "środa", "czwartek", "piątek", "sobota"};
           it.printf(24, 166, id(font_med), "%s", dni[t.day_of_week]);
           it.strftime(376, 166, id(font_med), TextAlign::TOP_RIGHT, "%d.%m.%Y", t);
         }
@@ -382,20 +366,20 @@ display:
         it.line(0, 204, 400, 204);
 
         // ---- pogoda: DUZA ikona + opis obok; temp/wilg w dwoch wierszach po prawej ----
-        std::string wc = id(weather_cond).state;
+        const auto &wc = id(weather_cond).state;
         const char* wico = "\U000F0590";
         const char* wtxt = "Pochmurno";
-        if      (wc == "sunny")        { wico = "\U000F0599"; wtxt = "SĹ‚onecznie"; }
+        if      (wc == "sunny")        { wico = "\U000F0599"; wtxt = "Słonecznie"; }
         else if (wc == "clear-night")  { wico = "\U000F0594"; wtxt = "Bezchmurnie"; }
-        else if (wc == "partlycloudy") { wico = "\U000F0595"; wtxt = "PrzejaĹ›nienia"; }
+        else if (wc == "partlycloudy") { wico = "\U000F0595"; wtxt = "Przejaśnienia"; }
         else if (wc == "cloudy")       { wico = "\U000F0590"; wtxt = "Pochmurno"; }
         else if (wc == "rainy")        { wico = "\U000F0597"; wtxt = "Deszcz"; }
         else if (wc == "pouring")      { wico = "\U000F0596"; wtxt = "Ulewa"; }
         else if (wc == "lightning" ||
                  wc == "lightning-rainy") { wico = "\U000F0593"; wtxt = "Burza"; }
-        else if (wc == "snowy")        { wico = "\U000F0598"; wtxt = "Ĺšnieg"; }
-        else if (wc == "snowy-rainy")  { wico = "\U000F067F"; wtxt = "Deszcz ze Ĺ›niegiem"; }
-        else if (wc == "fog")          { wico = "\U000F0591"; wtxt = "MgĹ‚a"; }
+        else if (wc == "snowy")        { wico = "\U000F0598"; wtxt = "Śnieg"; }
+        else if (wc == "snowy-rainy")  { wico = "\U000F067F"; wtxt = "Deszcz ze śniegiem"; }
+        else if (wc == "fog")          { wico = "\U000F0591"; wtxt = "Mgła"; }
         else if (wc == "hail")         { wico = "\U000F0592"; wtxt = "Grad"; }
         else if (wc == "windy" ||
                  wc == "windy-variant"){ wico = "\U000F059D"; wtxt = "Wietrznie"; }
@@ -403,20 +387,19 @@ display:
         it.printf(14, 212, id(font_wicon), "%s", wico);                        // duza ikona pogody
         // opis obok ikony: do DWOCH wierszy (dziel na spacji gdy dlugi), inaczej jeden wysrodkowany
         {
-          std::string wt = wtxt;
-          size_t sp = wt.find(' ');
-          if (wt.size() > 11 && sp != std::string::npos) {
-            it.printf(86, 216, id(font_med), "%s", wt.substr(0, sp).c_str());
-            it.printf(86, 248, id(font_med), "%s", wt.substr(sp + 1).c_str());
+          const char *sp = strchr(wtxt, ' ');
+          if (sp && strlen(wtxt) > 11) {
+            it.printf(86, 216, id(font_med), "%.*s", int(sp - wtxt), wtxt);
+            it.printf(86, 248, id(font_med), "%s", sp + 1);
           } else {
-            it.printf(86, 242, id(font_med), TextAlign::CENTER_LEFT, "%s", wt.c_str());
+            it.printf(86, 242, id(font_med), TextAlign::CENTER_LEFT, "%s", wtxt);
           }
         }
 
         // ---- temp (gorny wiersz) + wilgotnosc (dolny) po PRAWEJ, na wysokosci ikony ----
         if (id(weather_temp).has_state()) {
           it.printf(282, 214, id(font_icons), "\U000F050F");                   // termometr
-          it.printf(320, 216, id(font_med), "%.0fÂ°", id(weather_temp).state);
+          it.printf(320, 216, id(font_med), "%.0f°", id(weather_temp).state);
         }
         if (id(weather_hum).has_state()) {
           it.printf(282, 248, id(font_icons), "\U000F058E");                   // wilgotnosc
@@ -501,34 +484,20 @@ micro_wake_word:
     gain_factor: 4
   vad:
   models:
-    # 2026-07-27: DWA sloty wake word. W HA: "Alexa" -> pipeline DeepSeek (chmura),
-    # "Okay Nabu" -> pipeline "Polski HAOS" (lokalny, dziala bez internetu).
-    # Drugi model = wiecej pracy CPU; jesli wroca ostrzezenia
-    # "micro_wake_word: Not enough free bytes in ring buffer" -> usunac okay_nabu.
-    - model: alexa
-      id: wake_model_alexa
+    # Single built-in model avoids ring-buffer starvation; swap in a custom JSON/tflite model if desired.
     - model: okay_nabu
       id: wake_model_okay_nabu
   on_wake_word_detected:
-    # 1. Rozpocznij odtwarzanie dzwonka wybudzenia:
-    - media_player.speaker.play_on_device_media_file:
-        media_file: wake_word_triggered_sound
-        announcement: true
-    # 2. Daj pipeline 150 ms na przejscie do faktycznego odtwarzania w tle:
-    - delay: 150ms
-    # 3. Poczekaj az dzwonek wybrzmi do konca i zwolni glosnik oraz I2S:
-    - wait_until:
-        not:
-          speaker.is_playing:
-            id: i2s_audio_speaker
-    - wait_until:
-        not:
-          media_player.is_announcing: speaker_media_player
-    # 4. Krotka pauza stabilizujaca kodek przed startem mikrofonu:
-    - delay: 80ms
-    # 5. Dopiero teraz startujemy zbieranie audio z mikrofonu:
-    - voice_assistant.start:
-        wake_word: !lambda return wake_word;
+    - if:
+        condition:
+          and:
+            - voice_assistant.connected:
+            - switch.is_on: use_wake_word_switch
+            - switch.is_off: mute_switch
+        then:
+          - script.execute:
+              id: wake_chime
+              detected_word: !lambda return std::string(wake_word);
 
 voice_assistant:
   id: va
@@ -542,18 +511,23 @@ voice_assistant:
   noise_suppression_level: 2
   auto_gain: 31dBFS
   on_listening:
+    - script.stop: text_timeout
     - lambda: |-
         id(va_state) = 1;
-        id(show_reply) = false;
-        id(last_stt) = "";
-        id(last_reply) = "";
-    - component.update: my_display
+        id(last_stt).clear();
+        id(last_reply).clear();
+    - if:
+        condition:
+          lambda: return id(show_reply);
+        then:
+          - lambda: id(show_reply) = false;
+          - component.update: my_display
   on_stt_vad_end:
     - lambda: id(va_state) = 2;
-    - component.update: my_display
   on_stt_end:
     - lambda: |-
         id(last_stt) = x;
+        for (auto &ch : id(last_stt)) if (ch == '\n' || ch == '\r') ch = ' ';
         id(show_reply) = true;
     - script.execute: text_timeout
     - component.update: my_display
@@ -563,12 +537,14 @@ voice_assistant:
     - lambda: |-
         id(va_state) = 3;
         id(last_reply) = x;
+        for (auto &ch : id(last_reply)) if (ch == '\n' || ch == '\r') ch = ' ';
         id(show_reply) = true;
     - script.execute: text_timeout
     - component.update: my_display
   on_error:
     - lambda: |-
         id(last_reply) = std::string("BLAD ") + code + ": " + message;
+        for (auto &ch : id(last_reply)) if (ch == '\n' || ch == '\r') ch = ' ';
         id(show_reply) = true;
     - script.execute: text_timeout
     - component.update: my_display
@@ -576,11 +552,52 @@ voice_assistant:
   on_end:
     - script.execute: restart_mww
   on_client_connected:
-    - micro_wake_word.start:
+    - script.execute: restart_mww
   on_client_disconnected:
+    - script.stop: wake_chime
+    - script.stop: restart_mww
     - micro_wake_word.stop:
+    - lambda: id(va_state) = 0;
 
 script:
+  - id: refresh_status_icons
+    mode: restart
+    then:
+      - delay: 80ms
+      - component.update: my_display
+
+  - id: wake_chime
+    mode: single
+    parameters:
+      detected_word: string
+    then:
+      # 1. Rozpocznij odtwarzanie dzwonka wybudzenia:
+      - media_player.speaker.play_on_device_media_file:
+          media_file: wake_word_triggered_sound
+          announcement: true
+      # 2. Daj pipeline 150 ms na przejscie do faktycznego odtwarzania w tle:
+      - delay: 150ms
+      # 3. Poczekaj az dzwonek wybrzmi do konca i zwolni glosnik oraz I2S:
+      - wait_until:
+          not:
+            speaker.is_playing:
+              id: i2s_audio_speaker
+      - wait_until:
+          not:
+            media_player.is_announcing: speaker_media_player
+      # 4. Krotka pauza stabilizujaca kodek przed startem mikrofonu:
+      - delay: 80ms
+      - if:
+          condition:
+            and:
+              - voice_assistant.connected:
+              - switch.is_on: use_wake_word_switch
+              - switch.is_off: mute_switch
+              - not:
+                  voice_assistant.is_running:
+          then:
+            - voice_assistant.start:
+                wake_word: !lambda return detected_word;
   - id: restart_mww
     mode: restart
     then:
@@ -594,16 +611,28 @@ script:
               id: i2s_audio_speaker
       - if:
           condition:
-            and:
-              - not:
-                  voice_assistant.is_running:
-              - switch.is_on: use_wake_word_switch
-              - not:
-                  switch.is_on: mute_switch
+            not:
+              voice_assistant.is_running:
           then:
             - lambda: id(va_state) = 0;
-            - component.update: my_display
-            - delay: 200ms
+      - delay: 200ms
+      - if:
+          condition:
+            and:
+              - voice_assistant.connected:
+              - switch.is_on: use_wake_word_switch
+              - switch.is_off: mute_switch
+              - not:
+                  script.is_running: wake_chime
+              - not:
+                  voice_assistant.is_running:
+              - not:
+                  speaker.is_playing: i2s_audio_speaker
+              - not:
+                  media_player.is_announcing: speaker_media_player
+              - not:
+                  micro_wake_word.is_running:
+          then:
             - micro_wake_word.start:
 
   # po 22 s tekst znika i wraca zegar (kazdy nowy tekst resetuje odliczanie)
@@ -618,6 +647,7 @@ script:
   - id: abort_va
     mode: restart
     then:
+      - script.stop: wake_chime
       - script.stop: restart_mww
       - voice_assistant.stop:
       - media_player.stop:
@@ -629,15 +659,7 @@ script:
           id(last_reply) = "";
       - script.stop: text_timeout
       - component.update: my_display
-      - delay: 300ms
-      - if:
-          condition:
-            and:
-              - switch.is_on: use_wake_word_switch
-              - not:
-                  switch.is_on: mute_switch
-          then:
-            - micro_wake_word.start:
+      - script.execute: restart_mww
 
 # ---------- Przelaczniki ----------
 switch:
@@ -646,6 +668,10 @@ switch:
     id: spk_enable
     pin: GPIO46
     restore_mode: RESTORE_DEFAULT_ON
+    on_turn_on:
+      - script.execute: refresh_status_icons
+    on_turn_off:
+      - script.execute: refresh_status_icons
 
   - platform: template
     name: "Mute"
@@ -654,16 +680,15 @@ switch:
     optimistic: true
     restore_mode: RESTORE_DEFAULT_OFF
     on_turn_on:
+      - script.stop: wake_chime
+      - script.stop: restart_mww
       - micro_wake_word.stop:
       - voice_assistant.stop:
+      - lambda: id(va_state) = 0;
       - component.update: my_display
     on_turn_off:
       - component.update: my_display
-      - if:
-          condition:
-            switch.is_on: use_wake_word_switch
-          then:
-            - micro_wake_word.start:
+      - script.execute: restart_mww
 
   - platform: template
     name: "Use Wake Word"
@@ -672,13 +697,10 @@ switch:
     optimistic: true
     restore_mode: RESTORE_DEFAULT_ON
     on_turn_on:
-      - if:
-          condition:
-            not:
-              switch.is_on: mute_switch
-          then:
-            - micro_wake_word.start:
+      - script.execute: restart_mww
     on_turn_off:
+      - script.stop: wake_chime
+      - script.stop: restart_mww
       - micro_wake_word.stop:
 
 # ---------- Przyciski ----------
@@ -745,7 +767,7 @@ number:
             volume: !lambda "return x / 100.0;"
 
   - platform: template
-    name: "JasnoĹ›Ä‡ LED 1: stan domu"
+    name: "Jasność LED 1: stan domu"
     id: pixel_home_brightness
     icon: mdi:home-heart
     entity_category: config
@@ -758,7 +780,7 @@ number:
     restore_value: true
 
   - platform: template
-    name: "JasnoĹ›Ä‡ LED 2: stan VA"
+    name: "Jasność LED 2: stan VA"
     id: pixel_va_brightness
     icon: mdi:account-voice
     entity_category: config
@@ -771,7 +793,7 @@ number:
     restore_value: true
 
   - platform: template
-    name: "JasnoĹ›Ä‡ LED 3: stan drzwi"
+    name: "Jasność LED 3: stan drzwi"
     id: pixel_door_brightness
     icon: mdi:door-open
     entity_category: config
@@ -784,7 +806,7 @@ number:
     restore_value: true
 
   - platform: template
-    name: "JasnoĹ›Ä‡ LED 4: stan infrastruktury"
+    name: "Jasność LED 4: stan infrastruktury"
     id: pixel_reserve_brightness
     icon: mdi:led-outline
     entity_category: config
@@ -797,27 +819,7 @@ number:
     restore_value: true
 
   - platform: template
-    name: "CzuĹ‚oĹ›Ä‡ wybudzania Alexa"
-    id: wake_sensitivity_alexa
-    icon: mdi:ear-hearing
-    entity_category: config
-    mode: slider
-    min_value: 1
-    max_value: 15
-    step: 1
-    initial_value: 10
-    optimistic: true
-    restore_value: true
-    on_value:
-      then:
-        - lambda: |-
-            const float cutoff = 1.0f - (x * 0.01f);
-            id(wake_model_alexa).set_probability_cutoff(
-              static_cast<uint8_t>((cutoff * 255.0f) + 0.5f)
-            );
-
-  - platform: template
-    name: "CzuĹ‚oĹ›Ä‡ wybudzania Okay Nabu"
+    name: "Czułość wybudzania Okay Nabu"
     id: wake_sensitivity_okay_nabu
     icon: mdi:ear-hearing
     entity_category: config
@@ -838,6 +840,19 @@ number:
 
 # ---------- Czujniki ----------
 sensor:
+  - platform: debug
+    free:
+      name: "Wolny heap"
+    block:
+      name: "Najwiekszy blok heap"
+    loop_time:
+      name: "Czas petli"
+    psram:
+      name: "Wolna PSRAM"
+  - platform: uptime
+    name: "Czas pracy"
+    update_interval: 60s
+    entity_category: diagnostic
   - platform: adc
     id: bat_voltage
     name: "Battery Voltage"
@@ -890,6 +905,14 @@ sensor:
 
 # ---------- Dane z HA (piksel statusowy + pogoda na ekranie) ----------
 text_sensor:
+  - platform: debug
+    reset_reason:
+      name: "Przyczyna restartu"
+  - platform: template
+    name: "Wersja projektu"
+    entity_category: diagnostic
+    lambda: 'return {"11"};'
+    update_interval: 60s
   - platform: homeassistant
     id: home_state
     entity_id: ${home_state_entity}
@@ -904,25 +927,25 @@ text_sensor:
     entity_id: ${timer_entity}
     on_value:
       then:
-        - component.update: my_display
+        - script.execute: refresh_status_icons
   - platform: homeassistant
     id: timer_room
     entity_id: ${timer_room_entity}
     on_value:
       then:
-        - component.update: my_display
+        - script.execute: refresh_status_icons
   - platform: homeassistant
     id: alarm_time
     entity_id: ${alarm_entity}
     on_value:
       then:
-        - component.update: my_display
+        - script.execute: refresh_status_icons
   - platform: homeassistant
     id: alarm_room
     entity_id: ${alarm_room_entity}
     on_value:
       then:
-        - component.update: my_display
+        - script.execute: refresh_status_icons
   - platform: homeassistant
     id: weather_cond
     entity_id: ${weather_entity}
@@ -944,7 +967,7 @@ light:
           name: "Status"
           update_interval: 40ms
           lambda: |-
-            float tsec = millis() / 1000.0f;
+            const float tsec = millis() / 1000.0f;
             float home_brightness = id(pixel_home_brightness).state / 100.0f;
             float va_brightness = id(pixel_va_brightness).state / 100.0f;
             float door_brightness = id(pixel_door_brightness).state / 100.0f;
@@ -952,7 +975,7 @@ light:
             float reserve_profile_brightness = reserve_brightness * id(pixel_reserve_scale);
 
             // ---- Piksel 0: STAN DOMU ----
-            std::string hs = id(home_state).state;
+            const auto &hs = id(home_state).state;
             if (hs == "OK") {
               float b = (0.12f + 0.33f * (0.5f + 0.5f * sinf(tsec * 1.6f))) * home_brightness * id(pixel_home_ok_scale);
               it[0] = Color(0, (uint8_t)(255 * b), 0);
@@ -974,7 +997,7 @@ light:
             }
 
             // ---- Piksel 2: STAN DRZWI ----
-            std::string ds = id(door_state).state;
+            const auto &ds = id(door_state).state;
             if (ds == "Wszystkie drzwi zamkniete" || ds.empty()) {
               it[2] = Color(0, 0, 0);
             } else {
@@ -982,7 +1005,7 @@ light:
             }
 
             // ---- Piksel 3: STAN INFRASTRUKTURY ----
-            std::string ins = id(infrastructure_state).state;
+            const auto &ins = id(infrastructure_state).state;
             if (ins == "OK") {
               float b = (0.12f + 0.33f * (0.5f + 0.5f * sinf(tsec * 1.6f))) * reserve_profile_brightness;
               it[3] = Color(0, (uint8_t)(255 * b), 0);

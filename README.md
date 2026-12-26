@@ -18,7 +18,7 @@ The screen is a useful addition. It displays selected information that you can c
 
 **Zobacz, jak działa RLCD / See RLCD in action:** [film demonstracyjny / demonstration video (MP4, 85 MB)](https://github.com/hookmt/waveshare-esp32-s3-rlcd-4.2/releases/download/v1.0.0/rlcd_voice_demo.mp4). Plik zostanie pobrany / The file will be downloaded.
 
-[![ESPHome](https://img.shields.io/badge/ESPHome-2026.10.2-blue.svg)](https://esphome.io)
+[![ESPHome](https://img.shields.io/badge/ESPHome-2026.12.2-blue.svg)](https://esphome.io)
 [![Hardware](https://img.shields.io/badge/Board-Waveshare%20ESP32--S3--RLCD--4.2-orange.svg)](https://www.waveshare.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
@@ -108,18 +108,33 @@ At the default 1 MHz SPI bus speed, transferring the 15 KB display buffer took o
       datapoints:
         - 2.90 -> 0.0
         - 3.00 -> 1.0
+        - 3.10 -> 4.0
         - 3.20 -> 7.0
+        - 3.30 -> 11.0
+        - 3.40 -> 17.0
         - 3.50 -> 25.0
+        - 3.60 -> 35.0
+        - 3.70 -> 47.0
         - 3.80 -> 60.0
+        - 3.90 -> 73.0
         - 4.00 -> 85.0
+        - 4.10 -> 94.0
         - 4.20 -> 100.0
   ```
+
+### 4. Version v1.1.0 Optimizations (Firmware v11 / ESPHome 2026.12.2)
+* **Event-Driven UI & Debounce:** Added `refresh_status_icons` (`80 ms` debounce) and time-sync triggers while skipping clock redraws during active voice replies.
+* **Zero-Copy C++ & Safe UTF-8 Truncation:** Replaced redundant `std::string` copies with `const auto &` in display/LED lambdas and fixed multi-byte UTF-8 truncation in `last_stt` (preserving Polish diacritics).
+* **Wake-Word / I2S Race Protection:** Added serialized `wake_chime` and `restart_mww` scripts guarding transitions between `Mute`, `Use Wake Word`, announcements, and active Voice Assistant runs.
+* **Single Built-In Wake Word (`okay_nabu`):** Configured out of the box with one model to prevent ring-buffer contention (`micro_wake_word: Not enough free bytes in ring buffer`); can be swapped for a custom model JSON/TFLite (e.g., `Hey Luna v3`).
+* **Diagnostics & ESPHome 2026.12:** Added `debug` heap/PSRAM/loop-time/reset-reason sensors and `uptime`, and updated `framework` configuration for `ESPHome 2026.12.x` (`ESP-IDF 6.1`).
 
 ---
 
 ## Repository Structure
 
 ```text
+├── LICENSE                              # MIT License
 ├── esphome/
 │   ├── esp32_s3_rlcd_42_satellite.yaml  # Main ESPHome production configuration
 │   └── secrets.yaml.example             # Wi-Fi and API credentials template
@@ -153,7 +168,7 @@ esphome run esphome/esp32_s3_rlcd_42_satellite.yaml
 ```
 
 ### 3. Tailoring to Your Home Assistant using AI (AI-First Customization)
-The provided YAML file is complete, fully tested on physical hardware, and ready to flash, but it is tailored to the author's home setup (entity names, room media players, zones, and secrets mapping).
+The provided YAML file is based on the author's production `v11` configuration (verified on four physical RLCD satellites in `ESPHome 2026.12.2`), sanitized for public use with `substitutions` and the built-in `okay_nabu` wake word (the public `okay_nabu` adaptation was verified statically without separate hardware re-flashing). It references the author's example Home Assistant entity names, room media players, and `secrets.yaml` keys, which you should adapt to your installation before flashing.
 
 If you want to understand it and adapt it to your own Home Assistant instance, you do not need to manually parse hundreds of lines of code. Simply copy the prompt below and paste it along with `esphome/esp32_s3_rlcd_42_satellite.yaml` into your AI assistant (ChatGPT, Claude, Cursor, or Antigravity):
 
@@ -161,7 +176,8 @@ If you want to understand it and adapt it to your own Home Assistant instance, y
 > "I am providing a complete, working ESPHome configuration file tailored to the author's setup. Please help me adapt it to my own Home Assistant environment:
 > 1. Briefly explain the key blocks and highlight what needs to be adjusted for my home (Wi-Fi credentials, secrets.yaml mapping, wake-word sensitivity, LED controls).
 > 2. If you have MCP access to my Home Assistant, inspect my entities and automatically align media player names, notify services, and area names to match my setup.
-> 3. Provide a ready-to-flash, customized YAML file tailored for my device."
+> 3. Identify required Home Assistant scripts, helpers, and other dependencies. If anything is unclear, ask me instead of guessing. Help me adapt or prepare them.
+> 4. Provide a clean YAML file and explain how to validate it before flashing, including anything you could not verify."
 
 ---
 
@@ -169,7 +185,7 @@ If you want to understand it and adapt it to your own Home Assistant instance, y
 
 ### Główne cechy
 * **Ekran RLCD 4.2" (ST7305):** monochromatyczny wyświetlacz odbiciowy (~400×300), czytelny w świetle dziennym, całkowicie pozbawiony męczącego podświetlenia nocnego.
-* **Podwójny mikrofon z procesorem echa AEC (ES7210):** sprzętowa eliminacja echa akustycznego i wysoka czułość nasłuchu słowa wybudzającego (*Alexa* / *Okay Nabu*).
+* **Podwójny mikrofon z procesorem echa AEC (ES7210):** sprzętowa eliminacja echa akustycznego i wysoka czułość nasłuchu słowa wybudzającego (domyślnie *Okay Nabu* jako pojedynczy model wbudowany, bez ryzyka przepełnienia ring buffera; można podmienić na własny model, np. *Hey Luna v3*).
 * **4 diody statusu WS2812 (efekt halo):** zamontowane nad koszykiem akumulatora, oświetlają blat stołu/szafki subtelną poświatą:
   * **Piksel 0 (Stan domu):** zielone oddychanie (OK), pulsujący bursztyn (uwaga), czerwony (błąd/alarm).
   * **Piksel 1 (Asystent VA):** niebieski (nasłuch), bursztyn (przetwarzanie zapytania), zielony (odpowiedź głosowa).
@@ -180,9 +196,10 @@ If you want to understand it and adapt it to your own Home Assistant instance, y
 * **Ponad 22 godziny pracy na akumulatorze 18650:** zmierzony średni pobór prądu pod obciążeniem to zaledwie ~75-90 mA (~0,35 W). Kalibracja 14-punktowa w ESPHome wiernie odzwierciedla stan rozładowania ogniwa Li-ion aż do progu 2,90 V.
 * **Rozwiązany problem magistrali I2S:** wyeliminowano kolizję pomiędzy kodekiem audio ES8311 a mikrofonem ES7210 poprzez sekwencyjne odczekanie na zakończenie dzwonka wybudzenia przed aktywacją toru nagrywania.
 * **Przyspieszenie SPI do 4 MHz:** transfer bufora 15 KB zajmuje zaledwie ~50 ms zamiast 180 ms, całkowicie likwidując błędy przepełnienia bufora kołowego słowa wybudzającego (`ring buffer`).
+* **Nowości w wydaniu `v1.1.0` (firmware `v11`, `ESPHome 2026.12.2`):** zdarzeniowe odświeżanie ikon (`refresh_status_icons` z debouncem `80 ms`), lambdy `const auto &` bez zbędnego kopiowania napisów i bezpieczne ucinanie UTF-8 dla polskich znaków, sekwencyjna blokada wyścigów I2S/MWW (`wake_chime` i `restart_mww`), czujniki diagnostyczne (`debug` heap/PSRAM/czas pętli) oraz pełna zgodność z `ESP-IDF 6.1`.
 
 ### 🤖 Dostosowanie do Twojego systemu z pomocą AI (AI-First Customization)
-Udostępniony plik YAML jest kompletny, w 100% przetestowany na działającym urządzeniu i gotowy do wgrania, ale jest dostosowany do mojego systemu domowego (konkretne nazwy encji, stref, odtwarzaczy i struktura `secrets.yaml`). 
+Udostępniony plik YAML bazuje na działającej konfiguracji `v11` autora (sprawdzonej na czterech fizycznych satelitach RLCD w `ESPHome 2026.12.2`), zanonimizowanej przez `substitutions` oraz wbudowany model `okay_nabu` (publiczny wariant z `okay_nabu` zweryfikowano statycznie bez osobnego flashowania). Plik jest dostosowany do systemu autora (nazwy encji, stref, odtwarzaczy i struktura `secrets.yaml`), więc przed wgraniem należy dopasować go do własnej instalacji.
 
 Jeśli chcesz go zrozumieć i szybko dostosować do Twojego systemu Home Assistant, nie musisz ręcznie analizować setek linii kodu. Skopiuj poniższy prompt i wklej go razem z plikiem `esphome/esp32_s3_rlcd_42_satellite.yaml` do swojego asystenta AI (ChatGPT, Claude, Cursor, Antigravity):
 
@@ -190,7 +207,8 @@ Jeśli chcesz go zrozumieć i szybko dostosować do Twojego systemu Home Assista
 > "Wklejam działający, kompletny plik konfiguracyjny ESPHome. Jest on skonfigurowany pod system autora. Pomóż mi dostosować go do mojego systemu Home Assistant:
 > 1. Wyjaśnij mi krótko strukturę pliku i wskaż miejsca wymagające zmian pod mój dom (dostęp do Wi-Fi, odwołania do mojego secrets.yaml, czułość wake worda, diody LED).
 > 2. Jeśli masz dostęp do mojego Home Assistanta przez serwer MCP, przejrzyj moje encje i dopasuj nazwy głośników, powiadomień oraz pokoi bezpośrednio do mojej instalacji.
-> 3. Zwróć mi gotowy, czysty plik YAML przygotowany do wgrania na moje urządzenie."
+> 3. Wskaż potrzebne skrypty, helpery i inne zależności Home Assistanta. Jeśli czegoś nie wiesz, zapytaj mnie, nie zgaduj. Pomóż mi je dostosować lub przygotować.
+> 4. Zwróć mi czysty plik YAML i opisz, jak sprawdzić go przed wgraniem oraz czego nie udało się zweryfikować."
 
 ---
 
